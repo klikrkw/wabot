@@ -1,0 +1,2093 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>WhatsApp Bot Admin</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, Arial;
+        background: #f5f7fb;
+        color: #172033;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 14px;
+      }
+      .hidden {
+        display: none !important;
+      }
+      .login {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid #e7eaf0;
+        border-radius: 16px;
+        box-shadow: 0 12px 35px #18243a12;
+      }
+      .login .card {
+        width: min(420px, 92vw);
+        padding: 28px;
+      }
+      .field {
+        display: grid;
+        gap: 7px;
+        margin: 14px 0;
+      }
+      .field input {
+        padding: 12px;
+        border: 1px solid #d8dde7;
+        border-radius: 10px;
+      }
+      .primary {
+        background: #2563eb;
+        color: white;
+      }
+      .danger {
+        background: #ef4444;
+        color: white;
+      }
+      .muted {
+        color: #6b7280;
+      }
+      .app {
+        height: 100vh;
+        display: grid;
+        grid-template-columns: 260px 1fr;
+      }
+      .sidebar {
+        background: #111827;
+        color: #fff;
+        padding: 18px;
+        overflow: auto;
+      }
+      .brand {
+        font-weight: 800;
+        font-size: 19px;
+        margin-bottom: 20px;
+      }
+      .session {
+        padding: 12px;
+        border-radius: 12px;
+        margin: 8px 0;
+        background: #1f2937;
+      }
+      .session.active {
+        outline: 2px solid #60a5fa;
+      }
+      .session small {
+        display: block;
+        color: #aeb8ca;
+        margin-top: 5px;
+      }
+      .content {
+        min-width: 0;
+        display: grid;
+        grid-template-rows: auto 1fr;
+      }
+      .top {
+        background: #fff;
+        border-bottom: 1px solid #e5e7eb;
+        padding: 14px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .workspace {
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        gap: 0;
+      }
+      .chats {
+        background: #fff;
+        border-right: 1px solid #e5e7eb;
+        overflow: auto;
+      }
+      .chatitem {
+        padding: 14px 16px;
+        border-bottom: 1px solid #f0f1f4;
+        cursor: pointer;
+      }
+      .chatitem.active {
+        background: #eff6ff;
+      }
+      .chatname {
+        font-weight: 700;
+      }
+      .preview {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: #6b7280;
+        font-size: 13px;
+        margin-top: 4px;
+      }
+      .chatwindow {
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        min-width: 0;
+        background: #eef2f7;
+      }
+      .chathead {
+        background: #fff;
+        padding: 14px 18px;
+        border-bottom: 1px solid #e5e7eb;
+      }
+      .messages {
+        overflow: auto;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .bubble {
+        max-width: min(70%, 620px);
+        padding: 10px 13px;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 1px 2px #0000000a;
+      }
+      .bubble.me {
+        align-self: flex-end;
+        background: #dbeafe;
+      }
+      .meta {
+        font-size: 11px;
+        color: #6b7280;
+        margin-top: 5px;
+      }
+      .composer {
+        background: #fff;
+        padding: 12px;
+        display: flex;
+        gap: 8px;
+      }
+      .composer input {
+        flex: 1;
+        padding: 12px;
+        border: 1px solid #d8dde7;
+        border-radius: 10px;
+      }
+      .qr {
+        position: fixed;
+        inset: 0;
+        background: #0008;
+        display: grid;
+        place-items: center;
+        z-index: 5;
+      }
+      .qr .card {
+        padding: 24px;
+        text-align: center;
+      }
+      .qr img {
+        width: 320px;
+        max-width: 80vw;
+      }
+      .toolbar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .badge {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 99px;
+        font-size: 11px;
+        background: #e5e7eb;
+      }
+      .green {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .red {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+      .blue {
+        background: #dbeafe;
+        color: #1e40af;
+      }
+
+      .toolbar {
+        flex-wrap: wrap;
+      }
+      .sidebar .toolbar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .sidebar .toolbar button:first-child {
+        grid-column: 1 / -1;
+      }
+      .statusbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 4px;
+      }
+      .connection-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        display: inline-block;
+        background: #9ca3af;
+      }
+      .connection-dot.connected {
+        background: #22c55e;
+      }
+      .connection-dot.qr {
+        background: #3b82f6;
+      }
+      .connection-dot.error,
+      .connection-dot.disconnected {
+        background: #ef4444;
+      }
+      .empty {
+        display: grid;
+        place-items: center;
+        min-height: 220px;
+        padding: 30px;
+        text-align: center;
+      }
+      .toast {
+        position: fixed;
+        right: 18px;
+        bottom: 18px;
+        z-index: 100;
+        min-width: 280px;
+        max-width: 420px;
+        padding: 13px 16px;
+        border-radius: 12px;
+        color: #fff;
+        background: #111827;
+        box-shadow: 0 12px 35px #0003;
+        transform: translateY(20px);
+        opacity: 0;
+        pointer-events: none;
+        transition: 0.2s ease;
+      }
+      .toast.show {
+        transform: translateY(0);
+        opacity: 1;
+      }
+      .toast.success {
+        background: #166534;
+      }
+      .toast.error {
+        background: #991b1b;
+      }
+      .toast.info {
+        background: #1e40af;
+      }
+      .loading {
+        opacity: 0.65;
+        pointer-events: none;
+      }
+      .composer button {
+        min-width: 80px;
+      }
+      .user-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 12px;
+      }
+      .user-table th,
+      .user-table td {
+        padding: 10px;
+        border-bottom: 1px solid #e5e7eb;
+        text-align: left;
+        vertical-align: middle;
+      }
+      .user-table th {
+        background: #f9fafb;
+        font-size: 13px;
+      }
+      .role-admin {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+      .role-operator {
+        background: #fef3c7;
+        color: #92400e;
+      }
+      .role-user {
+        background: #dbeafe;
+        color: #1e40af;
+      }
+      .modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 14px;
+      }
+
+      .chattype {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 2px 6px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 700;
+        background: #ede9fe;
+        color: #6d28d9;
+        vertical-align: middle;
+      }
+      .group-participant {
+        font-size: 11px;
+        color: #6b7280;
+        margin-top: 3px;
+      }
+      .group-banner {
+        background: #f5f3ff;
+        border-bottom: 1px solid #ddd6fe;
+        padding: 7px 14px;
+        font-size: 12px;
+        color: #5b21b6;
+      }
+      @media (max-width: 900px) {
+        .app {
+          grid-template-columns: 1fr;
+          height: auto;
+          min-height: 100vh;
+        }
+        .sidebar {
+          position: sticky;
+          top: 0;
+          z-index: 10;
+          max-height: 48vh;
+        }
+        .workspace {
+          grid-template-columns: 1fr;
+          min-height: 70vh;
+        }
+        .chats {
+          max-height: 30vh;
+          border-right: 0;
+          border-bottom: 1px solid #e5e7eb;
+        }
+        .chatwindow {
+          min-height: 55vh;
+        }
+        .top {
+          position: sticky;
+          top: 0;
+          z-index: 9;
+        }
+      }
+      @media (max-width: 600px) {
+        .top {
+          padding: 12px;
+          gap: 8px;
+          align-items: flex-start;
+        }
+        .messages {
+          padding: 12px;
+        }
+        .bubble {
+          max-width: 88%;
+        }
+        .qr img {
+          width: 280px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="toast" class="toast"></div>
+    <div id="login" class="login">
+      <div class="card">
+        <h1>WhatsApp Bot</h1>
+        <p class="muted">Login dashboard administrator.</p>
+        <form id="loginForm">
+          <div class="field">
+            <label>Username</label
+            ><input id="username" value="admin" required />
+          </div>
+          <div class="field">
+            <label>Password</label
+            ><input id="password" type="password" required />
+          </div>
+          <button class="primary" style="width: 100%">Login</button>
+          <p id="loginError" class="muted"></p>
+        </form>
+      </div>
+    </div>
+    <div id="app" class="app hidden">
+      <aside class="sidebar">
+        <div class="brand">WA Bot Dashboard</div>
+        <div class="toolbar">
+          <button id="addSession" class="primary">+ Session</button
+          ><button id="rulesBtn" style="background: #374151; color: white">
+            Bot Rules</button
+          ><button id="campaignBtn" style="background: #374151; color: white">
+            Campaign</button
+          ><button id="analyticsBtn" style="background: #374151; color: white">
+            Analytics</button
+          ><button id="webhookBtn" style="background: #374151; color: white">
+            Webhooks</button
+          ><button id="tokenBtn" style="background: #374151; color: white">
+            API Token</button
+          ><button id="usersBtn" style="background: #374151; color: white">
+            Users</button
+          ><button id="logout" style="background: #374151; color: white">
+            Logout
+          </button>
+        </div>
+        <hr style="border-color: #374151; margin: 18px 0" />
+        <div id="sessions"></div>
+      </aside>
+      <main class="content">
+        <header class="top">
+          <div>
+            <b id="sessionTitle">Pilih session</b>
+            <div id="sessionStatus" class="muted"></div>
+          </div>
+          <div class="toolbar">
+            <button id="connect" class="primary">Connect</button
+            ><button id="waLogout" class="danger">Logout WA</button>
+            <button
+              id="deleteSession"
+              class="danger"
+              style="background: #991b1b"
+            >
+              Hapus Session
+            </button>
+          </div>
+        </header>
+        <section class="workspace">
+          <div id="chats" class="chats"></div>
+          <section class="chatwindow">
+            <div class="chathead">
+              <b id="chatTitle">Pilih chat</b>
+              <div id="chatJid" class="muted"></div>
+            </div>
+            <div id="groupBanner" class="group-banner hidden"></div>
+            <div id="messages" class="messages">
+              <div class="muted">Belum ada chat dipilih.</div>
+            </div>
+            <form id="composer" class="composer">
+              <input
+                id="messageText"
+                placeholder="Ketik pesan..."
+                autocomplete="off"
+              /><button class="primary">Kirim</button>
+            </form>
+          </section>
+        </section>
+      </main>
+    </div>
+    <div id="rulesModal" class="qr hidden">
+      <div
+        class="card"
+        style="
+          width: min(900px, 94vw);
+          max-height: 90vh;
+          overflow: auto;
+          text-align: left;
+        "
+      >
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          "
+        >
+          <div>
+            <h2>Bot Automation Rules</h2>
+            <p class="muted">
+              Rule dijalankan berdasarkan prioritas terkecil terlebih dahulu.
+            </p>
+          </div>
+          <button onclick="closeRules()">Tutup</button>
+        </div>
+        <form
+          id="ruleForm"
+          class="card"
+          style="padding: 14px; margin: 10px 0; box-shadow: none"
+        >
+          <input type="hidden" id="ruleId" />
+          <div
+            style="
+              display: grid;
+              grid-template-columns: 1fr 120px 160px;
+              gap: 10px;
+            "
+          >
+            <div class="field">
+              <label>Nama</label><input id="ruleName" required />
+            </div>
+            <div class="field">
+              <label>Prioritas</label
+              ><input
+                id="rulePriority"
+                type="number"
+                min="1"
+                value="100"
+                required
+              />
+            </div>
+            <div class="field">
+              <label>Match</label
+              ><select
+                id="ruleMatch"
+                style="
+                  padding: 12px;
+                  border: 1px solid #d8dde7;
+                  border-radius: 10px;
+                "
+              >
+                <option value="contains">Contains</option>
+                <option value="exact">Exact</option>
+                <option value="starts_with">Starts With</option>
+                <option value="regex">Regex</option>
+                <option value="all">Semua Pesan</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Pola / keyword</label
+            ><input id="rulePattern" placeholder="contoh: harga" required />
+          </div>
+          <div class="field">
+            <label>Response</label
+            ><textarea
+              id="ruleResponse"
+              rows="5"
+              style="
+                width: 100%;
+                padding: 12px;
+                border: 1px solid #d8dde7;
+                border-radius: 10px;
+              "
+              placeholder="Halo {{name}}, ..."
+              required
+            ></textarea>
+          </div>
+          <div style="display: flex; gap: 16px; flex-wrap: wrap">
+            <label
+              ><input id="ruleActive" type="checkbox" checked /> Aktif</label
+            ><label
+              ><input id="ruleStop" type="checkbox" checked /> Stop setelah rule
+              ini</label
+            ><label>Mulai <input id="ruleStart" type="time" /></label
+            ><label>Selesai <input id="ruleEnd" type="time" /></label>
+          </div>
+          <div style="margin-top: 12px">
+            <b>Hari</b>
+            <label><input class="day" value="1" type="checkbox" /> Sen</label>
+            <label><input class="day" value="2" type="checkbox" /> Sel</label>
+            <label><input class="day" value="3" type="checkbox" /> Rab</label>
+            <label><input class="day" value="4" type="checkbox" /> Kam</label>
+            <label><input class="day" value="5" type="checkbox" /> Jum</label>
+            <label><input class="day" value="6" type="checkbox" /> Sab</label>
+            <label><input class="day" value="0" type="checkbox" /> Min</label>
+          </div>
+          <div class="toolbar" style="margin-top: 14px">
+            <button class="primary">Simpan Rule</button
+            ><button type="button" onclick="resetRuleForm()">Reset</button>
+          </div>
+        </form>
+        <div id="rulesList"></div>
+      </div>
+    </div>
+    <div id="campaignModal" class="qr hidden">
+      <div
+        class="card"
+        style="
+          width: min(1100px, 95vw);
+          max-height: 92vh;
+          overflow: auto;
+          text-align: left;
+        "
+      >
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          "
+        >
+          <div>
+            <h2>Campaign / Broadcast</h2>
+            <p class="muted">
+              Kirim pesan terjadwal dengan queue, delay, progress, dan retry.
+            </p>
+          </div>
+          <button onclick="closeCampaign()">Tutup</button>
+        </div>
+        <form
+          id="campaignForm"
+          class="card"
+          style="padding: 14px; margin: 10px 0; box-shadow: none"
+        >
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <div class="field">
+              <label>Nama Campaign</label
+              ><input id="campName" required placeholder="Promo Agustus" />
+            </div>
+            <div class="field">
+              <label>Spacing antar pesan (ms)</label
+              ><input
+                id="campSpacing"
+                type="number"
+                min="1000"
+                value="3000"
+                required
+              />
+            </div>
+          </div>
+          <div class="field">
+            <label>Pesan</label
+            ><textarea
+              id="campMessage"
+              rows="5"
+              style="
+                width: 100%;
+                padding: 12px;
+                border: 1px solid #d8dde7;
+                border-radius: 10px;
+              "
+              required
+              placeholder="Halo {{name}}, ada promo baru..."
+            ></textarea>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <div class="field">
+              <label>Jadwal (opsional)</label
+              ><input id="campSchedule" type="datetime-local" />
+            </div>
+            <div class="field">
+              <label>Recipient manual (satu nomor per baris)</label
+              ><textarea
+                id="campRecipients"
+                rows="3"
+                style="
+                  width: 100%;
+                  padding: 12px;
+                  border: 1px solid #d8dde7;
+                  border-radius: 10px;
+                "
+                placeholder="081234567890
+628987654321"
+              ></textarea>
+            </div>
+          </div>
+          <div class="toolbar">
+            <button class="primary">Buat Campaign</button
+            ><button type="button" onclick="loadCampaigns()">Refresh</button>
+          </div>
+        </form>
+        <div id="campaignList"></div>
+      </div>
+    </div>
+    <div id="qrModal" class="qr hidden">
+      <div class="card">
+        <h2>Scan QR WhatsApp</h2>
+        <p class="muted">
+          Buka WhatsApp → Perangkat tertaut → Tautkan perangkat.
+        </p>
+        <img id="qrImage" />
+        <p id="qrText" class="muted"></p>
+        <button onclick="closeQr()">Tutup</button>
+      </div>
+    </div>
+
+    <div id="analyticsModal" class="qr hidden">
+      <div
+        class="card"
+        style="
+          width: min(1000px, 95vw);
+          max-height: 92vh;
+          overflow: auto;
+          text-align: left;
+        "
+      >
+        <div style="display: flex; justify-content: space-between">
+          <div>
+            <h2>Analytics</h2>
+            <p class="muted">
+              Ringkasan pesan, campaign, contact dan tren harian.
+            </p>
+          </div>
+          <button onclick="closeAnalytics()">Tutup</button>
+        </div>
+        <div
+          id="analyticsCards"
+          style="
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+          "
+        ></div>
+        <div id="dailyAnalytics" style="margin-top: 18px"></div>
+      </div>
+    </div>
+    <div id="webhookModal" class="qr hidden">
+      <div
+        class="card"
+        style="
+          width: min(1000px, 95vw);
+          max-height: 92vh;
+          overflow: auto;
+          text-align: left;
+        "
+      >
+        <div style="display: flex; justify-content: space-between">
+          <div>
+            <h2>Webhooks</h2>
+            <p class="muted">
+              Kirim event WhatsApp ke aplikasi eksternal dengan HMAC signature.
+            </p>
+          </div>
+          <button onclick="closeWebhooks()">Tutup</button>
+        </div>
+        <form
+          id="webhookForm"
+          class="card"
+          style="padding: 14px; margin: 10px 0; box-shadow: none"
+        >
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <div class="field">
+              <label>Nama</label><input id="whName" required />
+            </div>
+            <div class="field">
+              <label>URL</label
+              ><input
+                id="whUrl"
+                type="url"
+                placeholder="https://example.com/webhook"
+                required
+              />
+            </div>
+          </div>
+          <div class="field">
+            <label>Secret</label
+            ><input id="whSecret" placeholder="secret untuk verifikasi HMAC" />
+          </div>
+          <div>
+            <b>Events</b><br /><label
+              ><input
+                class="whEvent"
+                value="message.received"
+                type="checkbox"
+                checked
+              />
+              message.received</label
+            >
+            <label
+              ><input class="whEvent" value="message.sent" type="checkbox" />
+              message.sent</label
+            >
+            <label
+              ><input class="whEvent" value="bot.reply" type="checkbox" />
+              bot.reply</label
+            >
+            <label
+              ><input
+                class="whEvent"
+                value="session.connected"
+                type="checkbox"
+              />
+              session.connected</label
+            >
+            <label
+              ><input
+                class="whEvent"
+                value="session.disconnected"
+                type="checkbox"
+              />
+              session.disconnected</label
+            >
+            <label
+              ><input
+                class="whEvent"
+                value="campaign.updated"
+                type="checkbox"
+              />
+              campaign.updated</label
+            >
+          </div>
+          <button class="primary" style="margin-top: 12px">
+            Tambah Webhook
+          </button>
+        </form>
+        <div id="webhookList"></div>
+        <h3>Delivery Log</h3>
+        <div id="deliveryList"></div>
+      </div>
+    </div>
+    <div id="usersModal" class="qr hidden">
+      <div
+        class="card"
+        style="
+          width: min(900px, 95vw);
+          max-height: 92vh;
+          overflow: auto;
+          text-align: left;
+        "
+      >
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          "
+        >
+          <div>
+            <h2>Manajemen User</h2>
+            <p class="muted">
+              Tambah user baru dan tentukan role: admin, operator, atau user.
+            </p>
+          </div>
+          <button onclick="closeUsers()">Tutup</button>
+        </div>
+
+        <form
+          id="userForm"
+          class="card"
+          style="padding: 14px; margin: 10px 0; box-shadow: none"
+        >
+          <input type="hidden" id="userId" />
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <div class="field">
+              <label>Username</label>
+              <input id="userUsername" autocomplete="username" required />
+            </div>
+            <div class="field">
+              <label>Nama</label>
+              <input id="userName" required />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <div class="field">
+              <label
+                >Password
+                <span id="passwordHint" class="muted"
+                  >(wajib untuk user baru)</span
+                ></label
+              >
+              <input
+                id="userPassword"
+                type="password"
+                autocomplete="new-password"
+              />
+            </div>
+            <div class="field">
+              <label>Role</label>
+              <select
+                id="userRole"
+                required
+                style="
+                  padding: 12px;
+                  border: 1px solid #d8dde7;
+                  border-radius: 10px;
+                "
+              >
+                <option value="admin">Admin</option>
+                <option value="operator">Operator</option>
+                <option value="user" selected>User</option>
+              </select>
+            </div>
+          </div>
+
+          <label>
+            <input id="userActive" type="checkbox" checked />
+            Aktif
+          </label>
+
+          <div class="modal-actions">
+            <button type="button" onclick="resetUserForm()">Reset</button>
+            <button class="primary" id="saveUserBtn">Simpan User</button>
+          </div>
+        </form>
+
+        <div id="usersList"></div>
+      </div>
+    </div>
+
+    <div id="tokenModal" class="qr hidden">
+      <div
+        class="card"
+        style="
+          width: min(800px, 95vw);
+          max-height: 90vh;
+          overflow: auto;
+          text-align: left;
+        "
+      >
+        <div style="display: flex; justify-content: space-between">
+          <div>
+            <h2>API Tokens</h2>
+            <p class="muted">
+              Token digunakan aplikasi Laravel/Flutter/ERP untuk REST API.
+            </p>
+          </div>
+          <button onclick="closeTokens()">Tutup</button>
+        </div>
+        <form
+          id="tokenForm"
+          class="card"
+          style="padding: 14px; margin: 10px 0; box-shadow: none"
+        >
+          <div class="field">
+            <label>Nama token</label
+            ><input id="tokenName" placeholder="Laravel Production" required />
+          </div>
+          <button class="primary">Buat Token</button>
+        </form>
+        <pre
+          id="newToken"
+          class="hidden"
+          style="
+            white-space: pre-wrap;
+            background: #111827;
+            color: #fff;
+            padding: 12px;
+            border-radius: 10px;
+          "
+        ></pre>
+        <div id="tokenList"></div>
+      </div>
+    </div>
+    <script>
+      let socket = null,
+        currentSession = null,
+        currentJid = null;
+      const $ = (id) => document.getElementById(id);
+      let toastTimer = null;
+
+      function toast(message, type = "info") {
+        const el = $("toast");
+        el.textContent = message;
+        el.className = `toast show ${type}`;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.className = "toast";
+        }, 3200);
+      }
+
+      function setLoading(el, loading, text) {
+        if (!el) return;
+        if (loading) {
+          el.dataset.originalText = el.textContent;
+          el.textContent = text || "Memproses...";
+          el.classList.add("loading");
+        } else {
+          el.classList.remove("loading");
+          if (el.dataset.originalText) {
+            el.textContent = el.dataset.originalText;
+            delete el.dataset.originalText;
+          }
+        }
+      }
+
+      function normalizePhone(value) {
+        let v = String(value || "")
+          .trim()
+          .replace(/[\s().-]/g, "");
+        if (v.startsWith("+")) v = v.slice(1);
+        if (v.startsWith("0")) v = "62" + v.slice(1);
+        return v;
+      }
+
+      function phoneToJid(value) {
+        const v = normalizePhone(value);
+        return v ? (v.includes("@") ? v : `${v}@s.whatsapp.net`) : "";
+      }
+
+      function isGroupJid(jid) {
+        return typeof jid === "string" && jid.endsWith("@g.us");
+      }
+
+      async function copyText(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+          toast("Berhasil disalin", "success");
+        } catch {
+          toast("Gagal menyalin ke clipboard", "error");
+        }
+      }
+
+      const api = async (url, opt = {}) => {
+        const controller = new AbortController();
+        const timer = setTimeout(
+          () => controller.abort(),
+          opt.timeout || 30000,
+        );
+        try {
+          const r = await fetch(url, {
+            credentials: "include",
+            ...opt,
+            signal: controller.signal,
+            headers: {
+              Accept: "application/json",
+              ...(opt.body ? { "Content-Type": "application/json" } : {}),
+              ...(opt.headers || {}),
+            },
+          });
+          if (r.status === 401) {
+            showLogin();
+            throw Error("Sesi login telah berakhir");
+          }
+          const type = r.headers.get("content-type") || "";
+          const j = type.includes("application/json")
+            ? await r.json()
+            : { message: await r.text() };
+          if (!r.ok)
+            throw Error(j.message || j.error || `Request gagal (${r.status})`);
+          return j;
+        } catch (e) {
+          if (e.name === "AbortError")
+            throw Error("Request timeout. Periksa koneksi server.");
+          throw e;
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+
+      function showLogin() {
+        $("login").classList.remove("hidden");
+        $("app").classList.add("hidden");
+        if (socket) {
+          socket.disconnect();
+          socket = null;
+        }
+      }
+      async function boot() {
+        try {
+          const m = await api("/api/auth/me");
+          $("login").classList.add("hidden");
+          $("app").classList.remove("hidden");
+          socket = io({ withCredentials: true });
+          socket.on("connect", () => {
+            if (currentSession) socket.emit("whatsapp.join", currentSession);
+          });
+          socket.on("connect_error", (e) =>
+            console.warn("Socket.IO error:", e),
+          );
+          socket.on("disconnect", () => console.warn("Socket.IO disconnected"));
+          socket.on("whatsapp.qr", (x) => {
+            if (x.sessionId && x.sessionId !== currentSession) return;
+            if (currentSession && x.qrDataUrl) {
+              $("qrImage").src = x.qrDataUrl;
+              $("qrText").textContent =
+                "QR diperbarui. Scan melalui WhatsApp > Perangkat tertaut.";
+              $("qrModal").classList.remove("hidden");
+              renderState({
+                ...(x || {}),
+                sessionId: currentSession,
+                status: "qr",
+              });
+            }
+          });
+          socket.on("whatsapp.state", (x) => {
+            if (x.sessionId === currentSession || !x.sessionId) {
+              renderState(x);
+            }
+          });
+          socket.on("whatsapp.message", (x) => {
+            if (x.remoteJid === currentJid) {
+              appendMessage(x);
+            } else if (isGroupJid(x.remoteJid)) {
+              loadChats().catch((e) =>
+                console.warn("Group chat refresh failed:", e),
+              );
+            }
+          });
+          await loadSessions();
+        } catch (e) {
+          console.warn("Dashboard boot failed:", e);
+          showLogin();
+        }
+      }
+      function renderState(x) {
+        if (x.sessionId && x.sessionId !== currentSession) {
+          return;
+        }
+
+        const status = String(x.status || "unknown").toLowerCase();
+
+        const cls =
+          status === "connected"
+            ? "green"
+            : status === "qr"
+              ? "blue"
+              : status === "connecting"
+                ? "blue"
+                : status === "disconnected" || status === "error"
+                  ? "red"
+                  : "";
+
+        $("sessionStatus").innerHTML = `<span class="statusbar">
+      <span class="connection-dot ${esc(status)}"></span>
+
+      <span class="badge ${cls}">
+        ${esc(status)}
+      </span>
+
+      ${x.phoneNumber ? `<span>${esc(x.phoneNumber)}</span>` : ""}
+
+      ${
+        x.lastError
+          ? `<span class="muted">
+              ${esc(x.lastError)}
+            </span>`
+          : ""
+      }
+    </span>`;
+
+        const btn = $("connect");
+
+        /*
+         * Hanya disable ketika benar-benar sedang
+         * connecting atau sudah connected.
+         */
+        btn.disabled = status === "connecting" || status === "connected";
+
+        if (status === "connecting") {
+          btn.textContent = "Connecting...";
+        } else if (status === "connected") {
+          btn.textContent = "Connected";
+        } else {
+          btn.textContent = "Connect";
+        }
+
+        /*
+         * QR sudah diterima.
+         */
+        if (status === "qr" && x.qrDataUrl) {
+          $("qrImage").src = x.qrDataUrl;
+
+          $("qrText").textContent =
+            "Scan QR melalui WhatsApp → Perangkat tertaut.";
+
+          $("qrModal").classList.remove("hidden");
+        }
+
+        /*
+         * Connected → tutup QR.
+         */
+        if (status === "connected") {
+          $("qrModal").classList.add("hidden");
+        }
+      }
+      async function loadSessions() {
+        const j = await api("/api/whatsapp/sessions");
+        $("sessions").innerHTML = "";
+        const sessions = Array.isArray(j.data) ? j.data : [];
+        if (!sessions.length)
+          $("sessions").innerHTML =
+            '<div class="muted" style="padding:12px">Belum ada session.</div>';
+        sessions.forEach((s) => {
+          const d = document.createElement("div");
+          d.className =
+            "session " + (s.sessionId === currentSession ? "active" : "");
+          d.innerHTML = `<b>${esc(s.sessionId)}</b><small>${esc(s.status)} ${s.phoneNumber ? "· " + esc(s.phoneNumber) : ""}</small>`;
+          d.onclick = () => selectSession(s.sessionId);
+          $("sessions").appendChild(d);
+        });
+        if (!currentSession && sessions[0])
+          selectSession(sessions[0].sessionId);
+      }
+      async function selectSession(id) {
+        currentSession = id;
+        currentJid = null;
+        await loadSessions();
+        $("sessionTitle").textContent = id;
+        const s = await api(
+          "/api/whatsapp/" + encodeURIComponent(id) + "/status",
+        );
+        renderState(s.data);
+        if (socket) socket.emit("whatsapp.join", id);
+        loadChats();
+      }
+      async function loadChats() {
+        if (!currentSession) return;
+        const j = await api(
+          "/api/chat/" + encodeURIComponent(currentSession) + "/chats",
+        );
+        $("chats").innerHTML = "";
+        const chats = Array.isArray(j.data) ? j.data : [];
+        if (!chats.length) {
+          $("chats").innerHTML =
+            '<div class="empty"><div><b>Belum ada chat</b><div class="muted">Pesan masuk akan muncul di sini.</div></div></div>';
+          return;
+        }
+        chats.forEach((c) => {
+          const d = document.createElement("div");
+          d.className =
+            "chatitem " + (c.remoteJid === currentJid ? "active" : "");
+          const group = isGroupJid(c.remoteJid);
+          d.innerHTML =
+            `<div class="chatname">${esc(c.name || c.remoteJid)}${group ? '<span class="chattype">GROUP</span>' : ""}</div>` +
+            `<div class="preview">${c.fromMe ? "Anda: " : ""}${esc(c.lastText || c.remoteJid)}</div>` +
+            (group && c.participant
+              ? `<div class="group-participant">Pengirim: ${esc(c.participant)}</div>`
+              : "");
+          d.onclick = () => selectChat(c.remoteJid, c.name, c);
+          $("chats").appendChild(d);
+        });
+      }
+      async function selectChat(jid, name, meta = {}) {
+        currentJid = jid;
+        const group = isGroupJid(jid);
+
+        $("chatTitle").textContent = name || (group ? "Grup WhatsApp" : jid);
+        $("chatJid").textContent = jid;
+
+        if (group) {
+          $("groupBanner").classList.remove("hidden");
+          $("groupBanner").textContent =
+            "Grup WhatsApp · Pesan dikirim menggunakan JID @g.us";
+        } else {
+          $("groupBanner").classList.add("hidden");
+          $("groupBanner").textContent = "";
+        }
+
+        const j = await api(
+          "/api/chat/" +
+            encodeURIComponent(currentSession) +
+            "/chats/" +
+            encodeURIComponent(jid) +
+            "/messages",
+        );
+
+        $("messages").innerHTML = "";
+        const messages = Array.isArray(j.data) ? j.data : [];
+
+        if (!messages.length) {
+          $("messages").innerHTML =
+            '<div class="empty"><div><b>Belum ada pesan</b><div class="muted">Kirim pesan pertama dari form di bawah.</div></div></div>';
+        } else {
+          messages.forEach(appendMessage);
+        }
+
+        $("messages").scrollTop = $("messages").scrollHeight;
+        loadChats();
+      }
+
+      function appendMessage(m) {
+        if (m.remoteJid !== currentJid) return;
+        const empty = $("messages").querySelector(".empty");
+        if (empty) empty.remove();
+        const d = document.createElement("div");
+        d.className = "bubble " + (m.fromMe ? "me" : "");
+        const participant =
+          isGroupJid(m.remoteJid) && m.participant
+            ? `<div class="group-participant">${m.fromMe ? "Anda" : "Pengirim"}: ${esc(m.participant)}</div>`
+            : "";
+        d.innerHTML =
+          `<div>${esc(m.text || "[" + (m.messageType || "message") + "]")}</div>` +
+          participant +
+          `<div class="meta">${new Date(m.messageTimestamp || Date.now()).toLocaleString()}</div>`;
+        $("messages").appendChild(d);
+        $("messages").scrollTop = $("messages").scrollHeight;
+      }
+
+      async function loadRules() {
+        if (!currentSession) return;
+        const j = await api(
+          "/api/bot-rules/" + encodeURIComponent(currentSession),
+        );
+        $("rulesList").innerHTML = "";
+        j.data.forEach((r) => {
+          const d = document.createElement("div");
+          d.className = "card";
+          d.style = "padding:14px;margin:8px 0;box-shadow:none";
+          d.innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px"><div><b>${esc(r.name)}</b> <span class="badge ${r.active ? "green" : "red"}">${r.active ? "aktif" : "nonaktif"}</span> <span class="badge">P${r.priority}</span></div><div><button onclick='editRule(${JSON.stringify(r)})'>Edit</button> <button class="danger" onclick="removeRule('${r.id}')">Hapus</button></div></div><div class="muted" style="margin-top:5px">${esc(r.matchType)}: <b>${esc(r.pattern)}</b></div><div style="white-space:pre-wrap;margin-top:8px">${esc(r.response)}</div><div class="meta">${r.startTime && r.endTime ? "Jam " + r.startTime + " - " + r.endTime : "Sepanjang waktu"}</div>`;
+          $("rulesList").appendChild(d);
+        });
+      }
+      function openRules() {
+        if (!currentSession) {
+          alert("Pilih session terlebih dahulu");
+          return;
+        }
+        $("rulesModal").classList.remove("hidden");
+        loadRules();
+      }
+      function closeRules() {
+        $("rulesModal").classList.add("hidden");
+      }
+      window.closeRules = closeRules;
+      function resetRuleForm() {
+        $("ruleId").value = "";
+        $("ruleName").value = "";
+        $("rulePriority").value = "100";
+        $("ruleMatch").value = "contains";
+        $("rulePattern").value = "";
+        $("ruleResponse").value = "";
+        $("ruleActive").checked = true;
+        $("ruleStop").checked = true;
+        $("ruleStart").value = "";
+        $("ruleEnd").value = "";
+        document.querySelectorAll(".day").forEach((x) => (x.checked = false));
+      }
+      function editRule(r) {
+        $("ruleId").value = r.id;
+        $("ruleName").value = r.name;
+        $("rulePriority").value = r.priority;
+        $("ruleMatch").value = r.matchType;
+        $("rulePattern").value = r.pattern;
+        $("ruleResponse").value = r.response;
+        $("ruleActive").checked = r.active;
+        $("ruleStop").checked = r.stopProcessing;
+        $("ruleStart").value = r.startTime || "";
+        $("ruleEnd").value = r.endTime || "";
+        document
+          .querySelectorAll(".day")
+          .forEach(
+            (x) =>
+              (x.checked =
+                Array.isArray(r.daysOfWeek) &&
+                r.daysOfWeek.includes(Number(x.value))),
+          );
+      }
+      async function removeRule(id) {
+        if (!confirm("Hapus rule ini?")) return;
+        try {
+          await api(
+            "/api/bot-rules/" + encodeURIComponent(currentSession) + "/" + id,
+            { method: "DELETE" },
+          );
+          loadRules();
+        } catch (e) {
+          alert(e.message);
+        }
+      }
+      $("rulesBtn").onclick = openRules;
+      $("ruleForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const id = $("ruleId").value;
+        const days = [...document.querySelectorAll(".day:checked")].map((x) =>
+          Number(x.value),
+        );
+        const body = {
+          name: $("ruleName").value,
+          priority: Number($("rulePriority").value),
+          matchType: $("ruleMatch").value,
+          pattern: $("rulePattern").value,
+          response: $("ruleResponse").value,
+          active: $("ruleActive").checked,
+          stopProcessing: $("ruleStop").checked,
+          daysOfWeek: days.length ? days : null,
+          startTime: $("ruleStart").value || null,
+          endTime: $("ruleEnd").value || null,
+        };
+        try {
+          await api(
+            "/api/bot-rules/" +
+              encodeURIComponent(currentSession) +
+              (id ? "/" + id : ""),
+            { method: id ? "PATCH" : "POST", body: JSON.stringify(body) },
+          );
+          resetRuleForm();
+          loadRules();
+        } catch (e) {
+          alert(e.message);
+        }
+      };
+      $("loginForm").onsubmit = async (e) => {
+        e.preventDefault();
+        $("loginError").textContent = "";
+        try {
+          await api("/api/auth/login", {
+            method: "POST",
+            body: JSON.stringify({
+              username: $("username").value,
+              password: $("password").value,
+            }),
+          });
+          await boot();
+        } catch (e) {
+          $("loginError").textContent = e.message;
+          toast(e.message, "error");
+        }
+      };
+      $("logout").onclick = async () => {
+        await api("/api/auth/logout", { method: "POST" });
+        showLogin();
+      };
+      $("addSession").onclick = async () => {
+        const id = prompt("Nama session, contoh: cs-1");
+        if (!id) return;
+        try {
+          await api("/api/whatsapp/sessions", {
+            method: "POST",
+            body: JSON.stringify({ sessionId: id }),
+          });
+          await loadSessions();
+          selectSession(id);
+        } catch (e) {
+          alert(e.message);
+        }
+      };
+      $("connect").onclick = async () => {
+        if (!currentSession) {
+          toast("Pilih session terlebih dahulu", "error");
+          return;
+        }
+
+        const btn = $("connect");
+
+        // Jangan izinkan double click
+        if (btn.disabled) {
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = "Connecting...";
+
+        try {
+          /*
+           * Jangan menunggu proses WhatsApp sampai connected.
+           * Endpoint /connect cukup mengembalikan accepted/connecting.
+           */
+          const j = await api(
+            "/api/whatsapp/" + encodeURIComponent(currentSession) + "/connect",
+            {
+              method: "POST",
+
+              // 10 detik cukup untuk request HTTP,
+              // bukan untuk menunggu WhatsApp connected.
+              timeout: 10000,
+            },
+          );
+
+          console.log("[Connect] response:", j);
+
+          /*
+           * Jika backend langsung mengembalikan state,
+           * tampilkan.
+           */
+          if (j?.data) {
+            renderState(j.data);
+          }
+
+          /*
+           * Pastikan socket masuk room session.
+           */
+          if (socket) {
+            socket.emit("whatsapp.join", currentSession);
+          }
+
+          toast(
+            "Proses koneksi dimulai. Menunggu QR/status WhatsApp...",
+            "info",
+          );
+
+          /*
+           * Ambil status setelah 1 detik sebagai fallback.
+           * Status berikutnya akan datang melalui Socket.IO.
+           */
+          setTimeout(async () => {
+            try {
+              const s = await api(
+                "/api/whatsapp/" +
+                  encodeURIComponent(currentSession) +
+                  "/status",
+                {
+                  timeout: 5000,
+                },
+              );
+
+              if (s?.data) {
+                renderState(s.data);
+              }
+            } catch (e) {
+              console.warn("[Connect] status refresh failed:", e);
+            }
+          }, 1000);
+        } catch (e) {
+          console.error("[Connect] error:", e);
+
+          toast(e?.message || "Gagal memulai koneksi WhatsApp", "error");
+        } finally {
+          /*
+           * Jangan menunggu connected.
+           * Tombol dikembalikan agar state realtime
+           * dari Socket.IO yang menentukan status.
+           */
+          btn.disabled = false;
+
+          const statusText =
+            $("sessionStatus")?.textContent?.toLowerCase() || "";
+
+          if (!statusText.includes("connected")) {
+            btn.textContent = "Connect";
+          }
+        }
+      };
+      $("waLogout").onclick = async () => {
+        if (!currentSession) return;
+        if (!confirm("Logout WhatsApp session ini?")) return;
+        try {
+          await api(
+            "/api/whatsapp/" + encodeURIComponent(currentSession) + "/logout",
+            { method: "POST", timeout: 60000 },
+          );
+          toast("WhatsApp session berhasil di-logout", "success");
+          await loadSessions();
+          await selectSession(currentSession);
+        } catch (e) {
+          toast(e.message, "error");
+        }
+      };
+      $("deleteSession").onclick = async () => {
+        if (!currentSession) {
+          toast("Pilih session terlebih dahulu", "error");
+          return;
+        }
+
+        const sessionId = currentSession;
+
+        const confirmed = confirm(
+          `Hapus session "${sessionId}"?\n\n` +
+            `Session akan dihapus secara permanen.\n` +
+            `Tindakan ini tidak dapat dibatalkan.`,
+        );
+
+        if (!confirmed) return;
+
+        const btn = $("deleteSession");
+
+        setLoading(btn, true, "Menghapus...");
+
+        try {
+          await api("/api/whatsapp/sessions/" + encodeURIComponent(sessionId), {
+            method: "DELETE",
+            timeout: 60000,
+          });
+
+          // Keluar dari room Socket.IO session
+          if (socket) {
+            socket.emit("whatsapp.leave", sessionId);
+          }
+
+          // Reset state frontend
+          currentSession = null;
+          currentJid = null;
+
+          $("sessionTitle").textContent = "Pilih session";
+          $("sessionStatus").textContent = "";
+
+          $("chatTitle").textContent = "Pilih chat";
+          $("chatJid").textContent = "";
+
+          $("chats").innerHTML = "";
+          $("messages").innerHTML =
+            '<div class="muted">Belum ada chat dipilih.</div>';
+
+          $("groupBanner").classList.add("hidden");
+
+          $("qrModal").classList.add("hidden");
+
+          await loadSessions();
+
+          toast(`Session "${sessionId}" berhasil dihapus`, "success");
+        } catch (e) {
+          console.error("[Delete Session]", e);
+
+          toast(e?.message || "Gagal menghapus session", "error");
+        } finally {
+          setLoading(btn, false);
+        }
+      };
+      $("composer").onsubmit = async (e) => {
+        e.preventDefault();
+        const text = $("messageText").value.trim();
+        if (!currentSession)
+          return toast("Pilih session terlebih dahulu", "error");
+        if (!currentJid) return toast("Pilih chat terlebih dahulu", "error");
+        if (!text) return;
+
+        const btn = $("composer").querySelector("button");
+        setLoading(btn, true, "Kirim...");
+        try {
+          const sendJid = currentJid;
+          const j = await api(
+            "/api/whatsapp/" + encodeURIComponent(currentSession) + "/send",
+            {
+              method: "POST",
+              timeout: 60000,
+              body: JSON.stringify({ jid: sendJid, text }),
+            },
+          );
+          $("messageText").value = "";
+          appendMessage({
+            remoteJid: currentJid,
+            fromMe: true,
+            text,
+            messageTimestamp: new Date().toISOString(),
+          });
+          toast(
+            j?.data?.sent === false
+              ? "Pesan gagal dikirim"
+              : isGroupJid(sendJid)
+                ? "Pesan grup masuk queue WhatsApp"
+                : "Pesan masuk queue WhatsApp",
+            j?.data?.sent === false ? "error" : "success",
+          );
+        } catch (e) {
+          toast(e.message, "error");
+        } finally {
+          setLoading(btn, false);
+        }
+      };
+
+      function closeQr() {
+        $("qrModal").classList.add("hidden");
+      }
+      window.closeQr = closeQr;
+      function esc(v) {
+        return String(v ?? "").replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#039;",
+            })[c],
+        );
+      }
+
+      // =========================================================
+      // USER MANAGEMENT
+      // Requires backend:
+      // GET    /api/users
+      // POST   /api/users
+      // PATCH  /api/users/:id
+      // DELETE /api/users/:id
+      // =========================================================
+
+      function roleBadge(role) {
+        const r = String(role || "user").toLowerCase();
+        const cls =
+          r === "admin"
+            ? "role-admin"
+            : r === "operator"
+              ? "role-operator"
+              : "role-user";
+        return `<span class="badge ${cls}">${esc(r)}</span>`;
+      }
+
+      function resetUserForm() {
+        $("userId").value = "";
+        $("userUsername").value = "";
+        $("userName").value = "";
+        $("userPassword").value = "";
+        $("userRole").value = "user";
+        $("userActive").checked = true;
+        $("passwordHint").textContent = "(wajib untuk user baru)";
+        $("saveUserBtn").textContent = "Simpan User";
+      }
+
+      function editUser(user) {
+        $("userId").value = user.id ?? "";
+        $("userUsername").value = user.username ?? "";
+        $("userName").value = user.name ?? user.fullName ?? "";
+        $("userPassword").value = "";
+        $("userRole").value = user.role ?? "user";
+        $("userActive").checked = user.active !== false;
+        $("passwordHint").textContent =
+          "(kosongkan jika tidak ingin mengubah password)";
+        $("saveUserBtn").textContent = "Update User";
+      }
+
+      async function loadUsers() {
+        try {
+          const j = await api("/api/users");
+          const users = Array.isArray(j.data) ? j.data : [];
+
+          if (!users.length) {
+            $("usersList").innerHTML =
+              '<div class="empty"><div><b>Belum ada user</b><div class="muted">Tambahkan user pertama.</div></div></div>';
+            return;
+          }
+
+          $("usersList").innerHTML = `
+            <table class="user-table">
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Nama</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th style="width:180px">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${users
+                  .map(
+                    (u) => `
+                  <tr>
+                    <td><b>${esc(u.username)}</b></td>
+                    <td>${esc(u.name ?? u.fullName ?? "-")}</td>
+                    <td>${roleBadge(u.role)}</td>
+                    <td>
+                      <span class="badge ${u.active !== false ? "green" : "red"}">
+                        ${u.active !== false ? "Aktif" : "Nonaktif"}
+                      </span>
+                    </td>
+                    <td>
+                      <button onclick='editUser(${JSON.stringify(u).replace(/'/g, "&#39;")})'>Edit</button>
+                      <button class="danger" onclick="removeUser('${esc(u.id)}')">Hapus</button>
+                    </td>
+                  </tr>
+                `,
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          `;
+        } catch (e) {
+          $("usersList").innerHTML =
+            `<div class="empty"><div><b>Gagal memuat user</b><div class="muted">${esc(e.message)}</div></div></div>`;
+        }
+      }
+
+      function openUsers() {
+        $("usersModal").classList.remove("hidden");
+        resetUserForm();
+        loadUsers();
+      }
+
+      function closeUsers() {
+        $("usersModal").classList.add("hidden");
+      }
+
+      async function removeUser(id) {
+        if (!id) return;
+        if (!confirm("Hapus user ini?")) return;
+
+        try {
+          await api("/api/users/" + encodeURIComponent(id), {
+            method: "DELETE",
+          });
+          toast("User berhasil dihapus", "success");
+          resetUserForm();
+          await loadUsers();
+        } catch (e) {
+          toast(e.message, "error");
+        }
+      }
+
+      window.editUser = editUser;
+      window.resetUserForm = resetUserForm;
+      window.closeUsers = closeUsers;
+      window.removeUser = removeUser;
+
+      $("usersBtn").onclick = openUsers;
+
+      $("userForm").onsubmit = async (e) => {
+        e.preventDefault();
+
+        const id = $("userId").value.trim();
+        const username = $("userUsername").value.trim();
+        const name = $("userName").value.trim();
+        const password = $("userPassword").value;
+        const role = $("userRole").value;
+        const active = $("userActive").checked;
+
+        if (!username || !name || !role) {
+          return toast("Username, nama dan role wajib diisi.", "error");
+        }
+
+        if (!id && password.length < 6) {
+          return toast("Password user baru minimal 6 karakter.", "error");
+        }
+
+        const body = {
+          username,
+          name,
+          role,
+          active,
+        };
+
+        // Password hanya dikirim jika diisi.
+        if (password) body.password = password;
+
+        const btn = $("saveUserBtn");
+        setLoading(btn, true, id ? "Updating..." : "Menyimpan...");
+
+        try {
+          await api("/api/users" + (id ? "/" + encodeURIComponent(id) : ""), {
+            method: id ? "PATCH" : "POST",
+            body: JSON.stringify(body),
+          });
+
+          toast(
+            id ? "User berhasil diperbarui." : "User baru berhasil dibuat.",
+            "success",
+          );
+
+          resetUserForm();
+          await loadUsers();
+        } catch (e) {
+          toast(e.message, "error");
+        } finally {
+          setLoading(btn, false);
+        }
+      };
+
+      async function loadCampaigns() {
+        if (!currentSession) return;
+        try {
+          const j = await api(
+            "/api/campaigns/" + encodeURIComponent(currentSession),
+          );
+          $("campaignList").innerHTML = "";
+          j.data.forEach((c) => {
+            const pct = c.total
+              ? Math.round(((c.sent + c.failed) / c.total) * 100)
+              : 0;
+            const d = document.createElement("div");
+            d.className = "card";
+            d.style = "padding:14px;margin:8px 0;box-shadow:none";
+            d.innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px"><div><b>${esc(c.name)}</b> <span class="badge ${c.status === "completed" ? "green" : c.status === "failed" ? "red" : "blue"}">${esc(c.status)}</span></div><div><button onclick="cancelCampaign('${c.id}')">Cancel</button></div></div><div class="muted" style="margin-top:5px">${c.total} recipients · Sent ${c.sent} · Failed ${c.failed} · Pending ${c.pending}</div><div style="height:10px;background:#e5e7eb;border-radius:99px;margin-top:9px;overflow:hidden"><div style="width:${pct}%;height:100%;background:#2563eb"></div></div><div class="meta">${c.scheduledAt ? "Jadwal: " + new Date(c.scheduledAt).toLocaleString() : "Sekarang"}</div>`;
+            $("campaignList").appendChild(d);
+          });
+        } catch (e) {
+          alert(e.message);
+        }
+      }
+      function openCampaign() {
+        if (!currentSession) {
+          alert("Pilih session terlebih dahulu");
+          return;
+        }
+        $("campaignModal").classList.remove("hidden");
+        loadCampaigns();
+      }
+      function closeCampaign() {
+        $("campaignModal").classList.add("hidden");
+      }
+      window.closeCampaign = closeCampaign;
+      async function cancelCampaign(id) {
+        if (!confirm("Batalkan campaign ini?")) return;
+        try {
+          await api(
+            "/api/campaigns/" +
+              encodeURIComponent(currentSession) +
+              "/" +
+              id +
+              "/cancel",
+            { method: "POST" },
+          );
+          loadCampaigns();
+        } catch (e) {
+          alert(e.message);
+        }
+      }
+      window.cancelCampaign = cancelCampaign;
+      $("campaignBtn").onclick = openCampaign;
+      $("campaignForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const lines = $("campRecipients")
+          .value.split(/\r?\n/)
+          .map((x) => x.trim())
+          .filter(Boolean);
+        const body = {
+          name: $("campName").value,
+          message: $("campMessage").value,
+          spacingMs: Number($("campSpacing").value),
+          recipients: lines.map((phone) => ({ phone })),
+          ...($("campSchedule").value
+            ? { scheduledAt: new Date($("campSchedule").value).toISOString() }
+            : {}),
+        };
+        try {
+          await api("/api/campaigns/" + encodeURIComponent(currentSession), {
+            method: "POST",
+            body: JSON.stringify(body),
+          });
+          alert("Campaign berhasil dibuat");
+          $("campaignForm").reset();
+          $("campSpacing").value = 3000;
+          loadCampaigns();
+        } catch (e) {
+          alert(e.message);
+        }
+      };
+
+      async function loadAnalytics() {
+        if (!currentSession) return;
+        try {
+          const j = await api(
+            "/api/analytics/" + encodeURIComponent(currentSession),
+          );
+          const d = j.data;
+          const cards = [
+            ["Messages", d.messages.total],
+            ["Incoming", d.messages.incoming],
+            ["Outgoing", d.messages.outgoing],
+            ["Contacts", d.contacts.active + "/" + d.contacts.total],
+            ["Campaigns", d.campaigns.total],
+            ["Sent", d.campaigns.sent],
+            ["Failed", d.campaigns.failed],
+            ["Pending", d.campaigns.pending],
+          ];
+          $("analyticsCards").innerHTML = cards
+            .map(
+              (x) =>
+                `<div class="card" style="padding:16px;box-shadow:none"><div class="muted">${esc(x[0])}</div><div style="font-size:25px;font-weight:800;margin-top:5px">${esc(x[1])}</div></div>`,
+            )
+            .join("");
+          $("dailyAnalytics").innerHTML =
+            "<h3>Trend Harian</h3>" +
+            d.daily
+              .map(
+                (x) =>
+                  `<div style="display:grid;grid-template-columns:120px 1fr 80px 80px;gap:10px;padding:8px;border-bottom:1px solid #eee"><b>${esc(x.day)}</b><span>${x.messages} messages</span><span>IN ${x.incoming}</span><span>OUT ${x.outgoing}</span></div>`,
+              )
+              .join("");
+        } catch (e) {
+          alert(e.message);
+        }
+      }
+      function openAnalytics() {
+        if (!currentSession) return alert("Pilih session terlebih dahulu");
+        $("analyticsModal").classList.remove("hidden");
+        loadAnalytics();
+      }
+      function closeAnalytics() {
+        $("analyticsModal").classList.add("hidden");
+      }
+      window.closeAnalytics = closeAnalytics;
+      $("analyticsBtn").onclick = openAnalytics;
+      async function loadWebhooks() {
+        if (!currentSession) return;
+        const [w, d] = await Promise.all([
+          api("/api/webhooks/" + encodeURIComponent(currentSession)),
+          api(
+            "/api/webhooks/" +
+              encodeURIComponent(currentSession) +
+              "/deliveries",
+          ),
+        ]);
+        $("webhookList").innerHTML = w.data
+          .map(
+            (x) =>
+              `<div class="card" style="padding:12px;margin:8px 0;box-shadow:none"><div><b>${esc(x.name)}</b> <span class="badge ${x.active ? "green" : "red"}">${x.active ? "aktif" : "nonaktif"}</span></div><div class="muted">${esc(x.url)}</div><div class="meta">Events: ${esc((x.events || []).join(", ") || "semua")}</div><button class="danger" style="margin-top:8px" onclick="deleteWebhook('${x.id}')">Hapus</button></div>`,
+          )
+          .join("");
+        $("deliveryList").innerHTML = d.data
+          .map(
+            (x) =>
+              `<div style="padding:8px;border-bottom:1px solid #eee"><b>${esc(x.name)}</b> · ${esc(x.event)} · <span class="badge">${esc(x.status)}</span> · HTTP ${x.responseStatus || "-"} · attempts ${x.attempts}</div>`,
+          )
+          .join("");
+      }
+      function openWebhooks() {
+        if (!currentSession) return alert("Pilih session terlebih dahulu");
+        $("webhookModal").classList.remove("hidden");
+        loadWebhooks();
+      }
+      function closeWebhooks() {
+        $("webhookModal").classList.add("hidden");
+      }
+      window.closeWebhooks = closeWebhooks;
+      $("webhookBtn").onclick = openWebhooks;
+      $("webhookForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const events = [...document.querySelectorAll(".whEvent:checked")].map(
+          (x) => x.value,
+        );
+        try {
+          await api("/api/webhooks/" + encodeURIComponent(currentSession), {
+            method: "POST",
+            body: JSON.stringify({
+              name: $("whName").value,
+              url: $("whUrl").value,
+              secret: $("whSecret").value || null,
+              events,
+            }),
+          });
+          e.target.reset();
+          document.querySelector(".whEvent").checked = true;
+          loadWebhooks();
+        } catch (e) {
+          alert(e.message);
+        }
+      };
+      async function deleteWebhook(id) {
+        if (!confirm("Hapus webhook?")) return;
+        await api(
+          "/api/webhooks/" + encodeURIComponent(currentSession) + "/" + id,
+          { method: "DELETE" },
+        );
+        loadWebhooks();
+      }
+      window.deleteWebhook = deleteWebhook;
+      async function loadTokens() {
+        const j = await api("/api/api-tokens");
+        $("tokenList").innerHTML = j.data
+          .map(
+            (x) =>
+              `<div class="card" style="padding:12px;margin:8px 0;box-shadow:none"><b>${esc(x.name)}</b> · <code>${esc(x.tokenPrefix)}...</code> <span class="badge ${x.active ? "green" : "red"}">${x.active ? "active" : "revoked"}</span><button class="danger" style="float:right" onclick="revokeToken('${x.id}')">Revoke</button></div>`,
+          )
+          .join("");
+      }
+      function openTokens() {
+        $("tokenModal").classList.remove("hidden");
+        $("newToken").classList.add("hidden");
+        loadTokens();
+      }
+      function closeTokens() {
+        $("tokenModal").classList.add("hidden");
+      }
+      window.closeTokens = closeTokens;
+      $("tokenBtn").onclick = openTokens;
+      $("tokenForm").onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          const j = await api("/api/api-tokens", {
+            method: "POST",
+            body: JSON.stringify({ name: $("tokenName").value }),
+          });
+          const token = j?.data?.token;
+          $("newToken").textContent =
+            "SIMPAN TOKEN INI SEKARANG. Token tidak akan ditampilkan lagi:\n\n" +
+            (token || "Token tidak diberikan server.");
+          $("newToken").classList.remove("hidden");
+          $("tokenName").value = "";
+          if (token) {
+            $("newToken").style.cursor = "copy";
+            $("newToken").onclick = () => copyText(token);
+          }
+          toast("API token berhasil dibuat", "success");
+          loadTokens();
+        } catch (e) {
+          alert(e.message);
+        }
+      };
+      async function revokeToken(id) {
+        if (!confirm("Revoke token?")) return;
+        await api("/api/api-tokens/" + id, { method: "DELETE" });
+        loadTokens();
+      }
+      window.revokeToken = revokeToken;
+      boot();
+    </script>
+  </body>
+</html>
